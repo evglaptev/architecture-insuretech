@@ -1,0 +1,65 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title InsureTech - Complete Event-Driven Architecture
+
+Person(client, "Клиент", "Пользователь системы")
+Person(partner, "Партнер", "B2B клиент")
+System_Ext(insurance_systems, "Страховые компании", "API страховых компаний")
+System_Ext(payment, "Платёжный Сервис", "Обработка платежей")
+
+System_Boundary(insuretech, "InsureTech Event-Driven Platform") {
+    
+    Container(web, "InsureTech Web", "React/Next.js", "Веб-интерфейс")
+    Container(api_gateway, "API Gateway", "Kong", "Rate Limiting, Auth")
+    
+    Container(core, "core-app", "Java/Spring Boot", "Обработка заявок")
+    Container(client_info, "client-info", "Java/Spring Boot", "Клиентские данные")
+    Container(aggregator, "ins-product-aggregator", "Java/Spring Boot", "Агрегация продуктов")
+    Container(settlement, "ins-comp-settlement", "Java/Spring Boot", "Расчеты")
+    
+    ContainerDb(core_db, "core-db", "PostgreSQL", "Заявки и продукты")
+    ContainerDb(client_db, "client-db", "PostgreSQL", "Клиентские данные")
+    ContainerDb(aggregator_db, "aggregator-db", "PostgreSQL", "Кэш продуктов")
+    ContainerDb(settlement_db, "settlement-db", "PostgreSQL", "Расчеты")
+    
+    Container(kafka, "Kafka Cluster", "Event Streaming", "Message Broker")
+    Container(redis, "Redis Cluster", "Cache", "Кэш продуктов")
+    Container(monitoring, "Monitoring", "Prometheus/Grafana", "Метрики и алерты")
+}
+
+Rel(client, web, "Использует", "HTTPS")
+Rel(partner, api_gateway, "API запросы", "HTTPS")
+Rel(api_gateway, core, "Маршрутизация", "HTTP")
+
+Rel(web, core, "Получение тарифов", "HTTPS/REST")
+Rel(web, client_info, "Управление профилем", "HTTPS/REST")
+
+Rel(core, core_db, "Данные заявок", "JDBC")
+Rel(client_info, client_db, "Клиентские данные", "JDBC")
+Rel(aggregator, aggregator_db, "Кэш продуктов", "JDBC")
+Rel(settlement, settlement_db, "Данные расчетов", "JDBC")
+
+Rel(core, kafka, "События заявок", "Kafka Producer")
+Rel(aggregator, kafka, "События продуктов", "Kafka Producer")
+Rel(settlement, kafka, "События расчетов", "Kafka Producer")
+
+Rel(kafka, core, "Обновления продуктов", "Kafka Consumer")
+Rel(kafka, settlement, "Новые заявки", "Kafka Consumer")
+Rel(kafka, aggregator, "Запросы обновления", "Kafka Consumer")
+
+Rel(aggregator, redis, "Кэширование", "Redis Protocol")
+Rel(core, redis, "Чтение кэша", "Redis Protocol")
+Rel(settlement, redis, "Чтение кэша", "Redis Protocol")
+
+Rel(aggregator, insurance_systems, "Получение тарифов", "HTTPS/REST")
+Rel(web, payment, "Оплата", "HTTPS")
+
+Rel(monitoring, core, "Метрики", "HTTP")
+Rel(monitoring, aggregator, "Метрики", "HTTP")
+Rel(monitoring, settlement, "Метрики", "HTTP")
+Rel(monitoring, kafka, "Метрики", "HTTP")
+
+@enduml

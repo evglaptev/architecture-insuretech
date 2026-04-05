@@ -1,0 +1,77 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title InsureTech - Complete OSAGO Architecture
+
+Person(client, "Клиент", "Пользователь системы")
+Person(partner, "Партнер", "B2B клиент")
+System_Ext(insurance_systems, "Страховые компании", "API страховых компаний")
+System_Ext(payment, "Платёжный Сервис", "Обработка платежей")
+
+System_Boundary(insuretech, "InsureTech Platform") {
+    
+    Container(web, "InsureTech Web", "React/Next.js", "Веб-интерфейс")
+    Container(api_gateway, "API Gateway", "Kong", "Rate Limiting, Auth")
+    
+    Container(core, "core-app", "Java/Spring Boot", "Обработка заявок и ОСАГО")
+    Container(client_info, "client-info", "Java/Spring Boot", "Клиентские данные")
+    Container(aggregator, "ins-product-aggregator", "Java/Spring Boot", "Агрегация продуктов")
+    Container(osago_aggregator, "osago-aggregator", "Java/Spring Boot", "Агрегация ОСАГО")
+    Container(settlement, "ins-comp-settlement", "Java/Spring Boot", "Расчеты")
+    
+    ContainerDb(core_db, "core-db", "PostgreSQL", "Заявки и продукты")
+    ContainerDb(client_db, "client-db", "PostgreSQL", "Клиентские данные")
+    ContainerDb(aggregator_db, "aggregator-db", "PostgreSQL", "Кэш продуктов")
+    ContainerDb(osago_db, "osago-db", "PostgreSQL", "Заявки ОСАГО")
+    ContainerDb(settlement_db, "settlement-db", "PostgreSQL", "Расчеты")
+    
+    Container(kafka, "Kafka Cluster", "Event Streaming", "Message Broker")
+    Container(redis, "Redis Cluster", "Cache", "Кэш продуктов и ОСАГО")
+    Container(monitoring, "Monitoring", "Prometheus/Grafana", "Метрики и алерты")
+}
+
+Rel(client, web, "Использует", "HTTPS")
+Rel(partner, api_gateway, "API запросы", "HTTPS")
+Rel(api_gateway, core, "Маршрутизация", "HTTP")
+
+Rel(web, core, "ОСАГО заявки", "HTTPS/REST")
+Rel(web, core, "Real-time обновления", "Server-Sent Events")
+Rel(web, client_info, "Управление профилем", "HTTPS/REST")
+
+Rel(core, core_db, "Данные заявок", "JDBC")
+Rel(client_info, client_db, "Клиентские данные", "JDBC")
+Rel(aggregator, aggregator_db, "Кэш продуктов", "JDBC")
+Rel(osago_aggregator, osago_db, "Заявки ОСАГО", "JDBC")
+Rel(settlement, settlement_db, "Данные расчетов", "JDBC")
+
+Rel(core, osago_aggregator, "Создание заявки ОСАГО", "HTTPS/REST")
+Rel(core, osago_aggregator, "Получение предложений", "WebSocket")
+Rel(osago_aggregator, insurance_systems, "Запросы ОСАГО", "HTTPS/REST")
+
+Rel(core, kafka, "События заявок", "Kafka Producer")
+Rel(aggregator, kafka, "События продуктов", "Kafka Producer")
+Rel(osago_aggregator, kafka, "События ОСАГО", "Kafka Producer")
+Rel(settlement, kafka, "События расчетов", "Kafka Producer")
+
+Rel(kafka, core, "Обновления продуктов", "Kafka Consumer")
+Rel(kafka, core, "Предложения ОСАГО", "Kafka Consumer")
+Rel(kafka, settlement, "Новые заявки", "Kafka Consumer")
+Rel(kafka, aggregator, "Запросы обновления", "Kafka Consumer")
+
+Rel(aggregator, redis, "Кэширование", "Redis Protocol")
+Rel(osago_aggregator, redis, "Кэш ОСАГО", "Redis Protocol")
+Rel(core, redis, "Чтение кэша", "Redis Protocol")
+Rel(settlement, redis, "Чтение кэша", "Redis Protocol")
+
+Rel(aggregator, insurance_systems, "Получение тарифов", "HTTPS/REST")
+Rel(web, payment, "Оплата", "HTTPS")
+
+Rel(monitoring, core, "Метрики", "HTTP")
+Rel(monitoring, aggregator, "Метрики", "HTTP")
+Rel(monitoring, osago_aggregator, "Метрики", "HTTP")
+Rel(monitoring, settlement, "Метрики", "HTTP")
+Rel(monitoring, kafka, "Метрики", "HTTP")
+
+@enduml

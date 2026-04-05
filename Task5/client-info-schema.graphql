@@ -1,0 +1,421 @@
+# GraphQL Schema for client-info service
+# Based on analysis of REST API and query examples
+
+# Scalar types
+scalar DateTime
+scalar Date
+
+# Main types
+type Client {
+  id: ID!
+  name: String!
+  age: Int
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  
+  # Related data
+  documents: [Document!]!
+  relatives: [Relative!]!
+  addresses: [Address!]!
+  contacts: [Contact!]!
+  financialInfo: FinancialInfo
+  insuranceHistory: [InsuranceRecord!]!
+}
+
+type Document {
+  id: ID!
+  type: DocumentType!
+  number: String!
+  issueDate: Date
+  expiryDate: Date
+  issuedBy: String
+  status: DocumentStatus!
+  verificationStatus: VerificationStatus
+  client: Client!
+}
+
+type Relative {
+  id: ID!
+  name: String!
+  age: Int
+  relationType: RelationType!
+  isEmergencyContact: Boolean!
+  isInsuranceBeneficiary: Boolean!
+  contacts: [Contact!]!
+  client: Client!
+}
+
+type Address {
+  id: ID!
+  type: AddressType!
+  country: String!
+  region: String
+  city: String!
+  street: String
+  building: String
+  apartment: String
+  postalCode: String
+  isDefault: Boolean!
+  client: Client!
+}
+
+type Contact {
+  id: ID!
+  type: ContactType!
+  value: String!
+  isPrimary: Boolean!
+  isVerified: Boolean!
+  phone: String
+  email: String
+}
+
+type FinancialInfo {
+  monthlyIncome: Float
+  employmentStatus: EmploymentStatus!
+  employer: String
+  creditRating: CreditRating
+  bankAccounts: [BankAccount!]!
+}
+
+type InsuranceRecord {
+  id: ID!
+  policyType: PolicyType!
+  premium: Float!
+  status: PolicyStatus!
+  insuranceCompany: String!
+  startDate: Date!
+  endDate: Date
+}
+
+type BankAccount {
+  id: ID!
+  bankName: String!
+  accountNumber: String!
+  isPrimary: Boolean!
+}
+
+# Enums
+enum DocumentType {
+  PASSPORT
+  DRIVER_LICENSE
+  MEDICAL_CERTIFICATE
+  BIRTH_CERTIFICATE
+  MARRIAGE_CERTIFICATE
+  INCOME_CERTIFICATE
+}
+
+enum DocumentStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+  PENDING_VERIFICATION
+}
+
+enum VerificationStatus {
+  VERIFIED
+  PENDING
+  FAILED
+  NOT_REQUIRED
+}
+
+enum RelationType {
+  SPOUSE
+  CHILD
+  PARENT
+  SIBLING
+  GRANDPARENT
+  GRANDCHILD
+  OTHER
+}
+
+enum AddressType {
+  HOME
+  WORK
+  MAILING
+  REGISTRATION
+}
+
+enum ContactType {
+  PHONE
+  EMAIL
+  MOBILE
+  WORK_PHONE
+}
+
+enum EmploymentStatus {
+  EMPLOYED
+  UNEMPLOYED
+  SELF_EMPLOYED
+  RETIRED
+  STUDENT
+}
+
+enum CreditRating {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  UNKNOWN
+}
+
+enum PolicyType {
+  LIFE_INSURANCE
+  HEALTH_INSURANCE
+  AUTO_INSURANCE
+  PROPERTY_INSURANCE
+  TRAVEL_INSURANCE
+}
+
+enum PolicyStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  PENDING
+}
+
+enum ClientOrderBy {
+  NAME_ASC
+  NAME_DESC
+  AGE_ASC
+  AGE_DESC
+  CREATED_AT_ASC
+  CREATED_AT_DESC
+}
+
+# Input types
+input CreateClientInput {
+  name: String!
+  age: Int
+  contacts: [CreateContactInput!]!
+  addresses: [CreateAddressInput!]!
+}
+
+input UpdateClientInput {
+  id: ID!
+  name: String
+  age: Int
+}
+
+input CreateDocumentInput {
+  clientId: ID!
+  type: DocumentType!
+  number: String!
+  issueDate: Date
+  expiryDate: Date
+  issuedBy: String
+}
+
+input AddDocumentInput {
+  clientId: ID!
+  type: DocumentType!
+  number: String!
+  issueDate: Date
+  expiryDate: Date
+  issuedBy: String
+}
+
+input UpdateDocumentInput {
+  type: DocumentType
+  number: String
+  issueDate: Date
+  expiryDate: Date
+  issuedBy: String
+  status: DocumentStatus
+}
+
+input CreateRelativeInput {
+  clientId: ID!
+  name: String!
+  age: Int
+  relationType: RelationType!
+  isEmergencyContact: Boolean = false
+  isInsuranceBeneficiary: Boolean = false
+  contacts: [CreateContactInput!]!
+}
+
+input UpdateRelativeInput {
+  name: String
+  age: Int
+  relationType: RelationType
+  isEmergencyContact: Boolean
+  isInsuranceBeneficiary: Boolean
+}
+
+input CreateAddressInput {
+  clientId: ID!
+  type: AddressType!
+  country: String!
+  region: String
+  city: String!
+  street: String
+  building: String
+  apartment: String
+  postalCode: String
+  isDefault: Boolean = false
+}
+
+input CreateContactInput {
+  type: ContactType!
+  value: String!
+  isPrimary: Boolean = false
+}
+
+input ClientFilters {
+  name: String
+  age: IntRange
+  hasActiveDocuments: Boolean
+  hasEmergencyContacts: Boolean
+}
+
+input IntRange {
+  min: Int
+  max: Int
+}
+
+# Payload types
+type CreateClientPayload {
+  client: Client
+  errors: [Error!]!
+}
+
+type UpdateClientPayload {
+  client: Client
+  errors: [Error!]!
+}
+
+type DeleteClientPayload {
+  success: Boolean!
+  errors: [Error!]!
+}
+
+type AddDocumentPayload {
+  document: Document
+  errors: [Error!]!
+}
+
+type AddClientDocumentPayload {
+  document: Document
+  errors: [Error!]!
+}
+
+type UpdateDocumentPayload {
+  document: Document
+  errors: [Error!]!
+}
+
+type DeleteDocumentPayload {
+  success: Boolean!
+  errors: [Error!]!
+}
+
+type AddRelativePayload {
+  relative: Relative
+  errors: [Error!]!
+}
+
+type UpdateRelativePayload {
+  relative: Relative
+  errors: [Error!]!
+}
+
+type DeleteRelativePayload {
+  success: Boolean!
+  errors: [Error!]!
+}
+
+type Error {
+  message: String!
+  code: String!
+  field: String
+}
+
+# Connection types for pagination
+type ClientConnection {
+  edges: [ClientEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type ClientEdge {
+  node: Client!
+  cursor: String!
+}
+
+type DocumentConnection {
+  edges: [DocumentEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type DocumentEdge {
+  node: Document!
+  cursor: String!
+}
+
+type RelativeConnection {
+  edges: [RelativeEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type RelativeEdge {
+  node: Relative!
+  cursor: String!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+# Root types
+type Query {
+  # Get client by ID
+  client(id: ID!): Client
+  
+  # Search clients with filtering and pagination
+  clients(
+    name: String
+    first: Int = 10
+    after: String
+    orderBy: ClientOrderBy = NAME_ASC
+  ): ClientConnection!
+  
+  # Search documents
+  documents(
+    clientId: ID
+    type: DocumentType
+    status: DocumentStatus
+    first: Int = 10
+    after: String
+  ): DocumentConnection!
+  
+  # Search relatives
+  relatives(
+    clientId: ID
+    relationType: RelationType
+    isEmergencyContact: Boolean
+    first: Int = 10
+    after: String
+  ): RelativeConnection!
+}
+
+type Mutation {
+  # Client operations
+  createClient(input: CreateClientInput!): CreateClientPayload!
+  updateClient(input: UpdateClientInput!): UpdateClientPayload!
+  deleteClient(id: ID!): DeleteClientPayload!
+  
+  # Document operations
+  addDocument(input: CreateDocumentInput!): AddDocumentPayload!
+  addClientDocument(input: AddDocumentInput!): AddClientDocumentPayload!
+  updateDocument(id: ID!, input: UpdateDocumentInput!): UpdateDocumentPayload!
+  deleteDocument(id: ID!): DeleteDocumentPayload!
+  
+  # Relative operations
+  addRelative(input: CreateRelativeInput!): AddRelativePayload!
+  updateRelative(id: ID!, input: UpdateRelativeInput!): UpdateRelativePayload!
+  deleteRelative(id: ID!): DeleteRelativePayload!
+}
