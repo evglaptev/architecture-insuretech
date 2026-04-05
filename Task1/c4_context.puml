@@ -1,0 +1,123 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_WITH_LEGEND()
+
+title InsureTech - Технологическая архитектура To-Be
+
+Person(client, "Клиент", "Пользователь системы из любого региона РФ")
+Person(partner, "Партнер", "B2B клиент с API интеграцией")
+System_Ext(insurance_systems, "Системы страховых компаний", "API страховых компаний")
+System_Ext(payment, "Платёжный Сервис", "Обработка платежей")
+
+System_Boundary(yandex_cloud, "Yandex Cloud - Multi-Zone Deployment") {
+    
+    System_Boundary(zone_a, "Зона доступности A (Москва)") {
+        System_Boundary(k8s_cluster_a, "Kubernetes Cluster A") {
+            System(web_a, "InsureTech Web", "Веб-интерфейс")
+            System(core_a, "core-app", "Ядро системы")
+            System(client_info_a, "client-info", "Информация о клиентах")
+            System(aggregator_a, "ins-product-aggregator", "Агрегатор продуктов")
+            System(settlement_a, "ins-comp-settlement", "Расчеты со страховыми")
+            
+            SystemDb(pg_master_a, "PostgreSQL Master", "Основная БД (Master)")
+            SystemDb(pg_slave_a, "PostgreSQL Slave", "Реплика БД (Slave)")
+        }
+    }
+    
+    System_Boundary(zone_b, "Зона доступности B (СПб)") {
+        System_Boundary(k8s_cluster_b, "Kubernetes Cluster B") {
+            System(web_b, "InsureTech Web", "Веб-интерфейс")
+            System(core_b, "core-app", "Ядро системы")
+            System(client_info_b, "client-info", "Информация о клиентах")
+            System(aggregator_b, "ins-product-aggregator", "Агрегатор продуктов")
+            System(settlement_b, "ins-comp-settlement", "Расчеты со страховыми")
+            
+            SystemDb(pg_master_b, "PostgreSQL Master", "Основная БД (Master)")
+            SystemDb(pg_slave_b, "PostgreSQL Slave", "Реплика БД (Slave)")
+        }
+    }
+    
+    System_Boundary(zone_c, "Зона доступности C (Екатеринбург)") {
+        System_Boundary(k8s_cluster_c, "Kubernetes Cluster C") {
+            System(web_c, "InsureTech Web", "Веб-интерфейс")
+            System(core_c, "core-app", "Ядро системы")
+            System(client_info_c, "client-info", "Информация о клиентах")
+            System(aggregator_c, "ins-product-aggregator", "Агрегатор продуктов")
+            System(settlement_c, "ins-comp-settlement", "Расчеты со страховыми")
+            
+            SystemDb(pg_master_c, "PostgreSQL Master", "Основная БД (Master)")
+            SystemDb(pg_slave_c, "PostgreSQL Slave", "Реплика БД (Slave)")
+        }
+    }
+    
+    System(alb, "Yandex ALB", "Application Load Balancer\nс географической маршрутизацией")
+    System(dns, "Yandex DNS", "DNS с автоматическим failover")
+    System(monitoring, "Prometheus + Grafana", "Мониторинг и алертинг")
+    System(backup, "Yandex Object Storage", "Резервные копии БД")
+}
+
+' Клиентские подключения
+Rel(client, dns, "HTTPS запросы", "DNS resolution")
+Rel(dns, alb, "Маршрутизация по геолокации", "Health check")
+Rel(partner, alb, "API запросы", "Rate limiting")
+
+' Балансировка нагрузки
+Rel(alb, web_a, "Трафик в зону A", "Health check")
+Rel(alb, web_b, "Трафик в зону B", "Health check") 
+Rel(alb, web_c, "Трафик в зону C", "Health check")
+
+' Внутренние связи в зоне A
+Rel(web_a, core_a, "Получение тарифов, создание заявок")
+Rel(core_a, client_info_a, "Получение информации")
+Rel(core_a, aggregator_a, "Получение информации по продуктам")
+Rel(client_info_a, pg_master_a, "Данные клиентов")
+Rel(aggregator_a, insurance_systems, "Получение тарифов")
+Rel(settlement_a, aggregator_a, "Получение информации по продуктам")
+Rel(settlement_a, pg_master_a, "Данные расчетов")
+
+' Внутренние связи в зоне B
+Rel(web_b, core_b, "Получение тарифов, создание заявок")
+Rel(core_b, client_info_b, "Получение информации")
+Rel(core_b, aggregator_b, "Получение информации по продуктам")
+Rel(client_info_b, pg_master_b, "Данные клиентов")
+Rel(aggregator_b, insurance_systems, "Получение тарифов")
+Rel(settlement_b, aggregator_b, "Получение информации по продуктам")
+Rel(settlement_b, pg_master_b, "Данные расчетов")
+
+' Внутренние связи в зоне C
+Rel(web_c, core_c, "Получение тарифов, создание заявок")
+Rel(core_c, client_info_c, "Получение информации")
+Rel(core_c, aggregator_c, "Получение информации по продуктам")
+Rel(client_info_c, pg_master_c, "Данные клиентов")
+Rel(aggregator_c, insurance_systems, "Получение тарифов")
+Rel(settlement_c, aggregator_c, "Получение информации по продуктам")
+Rel(settlement_c, pg_master_c, "Данные расчетов")
+
+' Репликация БД между зонами
+Rel(pg_master_a, pg_slave_a, "Синхронная репликация", "RPO ≤ 15 мин")
+Rel(pg_master_a, pg_master_b, "Асинхронная репликация", "Cross-zone sync")
+Rel(pg_master_a, pg_master_c, "Асинхронная репликация", "Cross-zone sync")
+Rel(pg_master_b, pg_slave_b, "Синхронная репликация", "RPO ≤ 15 мин")
+Rel(pg_master_c, pg_slave_c, "Синхронная репликация", "RPO ≤ 15 мин")
+
+' Резервное копирование
+Rel(pg_master_a, backup, "Автоматические бэкапы", "Каждые 4 часа")
+Rel(pg_master_b, backup, "Автоматические бэкапы", "Каждые 4 часа")
+Rel(pg_master_c, backup, "Автоматические бэкапы", "Каждые 4 часа")
+
+' Мониторинг
+Rel(monitoring, alb, "Health monitoring")
+Rel(monitoring, web_a, "Service monitoring")
+Rel(monitoring, web_b, "Service monitoring")
+Rel(monitoring, web_c, "Service monitoring")
+Rel(monitoring, pg_master_a, "DB monitoring")
+Rel(monitoring, pg_master_b, "DB monitoring")
+Rel(monitoring, pg_master_c, "DB monitoring")
+
+' Платежи
+Rel(web_a, payment, "Оплата за страховку")
+Rel(web_b, payment, "Оплата за страховку")
+Rel(web_c, payment, "Оплата за страховку")
+
+@enduml
